@@ -1,0 +1,1487 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>Gerador de Cotas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    color-scheme: light dark;
+    --bg:#e8edf1; --panel:#f7f9fb; --card:#ffffff; --ink:#14202b; --muted:#5b6b78;
+    --line:#cfd9e1; --accent:#0099d8; --accent-ink:#ffffff; --accent-soft:#e1f3fb;
+    --warn:#b45309; --danger:#c81e3a; --ok:#0a7a4b; --grid-dot:#c3d2dd;
+    --shadow:0 10px 30px rgba(20,40,60,.16); --radius:12px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0d141b; --panel:#131e28; --card:#182633; --ink:#e8f0f6; --muted:#93a7b7;
+      --line:#2a3d4e; --accent:#19aee8; --accent-soft:#12303f;
+      --grid-dot:#22384c; --shadow:0 10px 30px rgba(0,0,0,.45);
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{font-family:"Barlow",system-ui,sans-serif;background:var(--bg);color:var(--ink);
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));}
+  button,input,select{font:inherit;color:inherit}
+  button{cursor:pointer}
+  button,input,select{min-height:40px}
+  :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  header{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:12px;flex-wrap:wrap;
+    padding:10px 16px;background:var(--panel);border-bottom:1px solid var(--line);}
+  .brand{display:flex;align-items:center;gap:10px;min-width:0}
+  .cmyk{display:flex;gap:3px;flex:none}
+  .cmyk i{width:10px;height:22px;border-radius:2px;display:block}
+  .cmyk .c{background:#00a3e0}.cmyk .m{background:#e6007e}.cmyk .y{background:#ffd200}.cmyk .k{background:#1a1a1a}
+  @media (prefers-color-scheme: dark){.cmyk .k{background:#e8f0f6}}
+  .brand h1{font-family:"Barlow Semi Condensed",sans-serif;font-size:22px;font-weight:700;letter-spacing:.02em;margin:0;line-height:1}
+  .brand p{margin:2px 0 0;font-size:12.5px;color:var(--muted);line-height:1.2}
+  .head-actions{margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .btn{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:var(--card);
+    border-radius:9px;padding:8px 14px;font-weight:600;font-size:14.5px;line-height:1.15;}
+  .btn:hover{border-color:var(--accent)}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+  .btn.primary:hover{filter:brightness(1.07)}
+  .btn.small{padding:6px 10px;font-size:13.5px;min-height:36px}
+  .btn[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--ink)}
+  .segmented{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:var(--card)}
+  .segmented button{border:0;background:transparent;padding:8px 16px;font-weight:700;font-size:14.5px;min-height:40px}
+  .segmented button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+  main{display:grid;grid-template-columns:408px minmax(0,1fr);align-items:start}
+  .panel{min-width:0;background:var(--panel);border-right:1px solid var(--line);
+    height:calc(100dvh - 63px);overflow-y:auto;padding:16px 16px 40px;position:sticky;top:63px;}
+  .stage{height:calc(100dvh - 63px);position:sticky;top:63px;display:flex;flex-direction:column;min-width:0;
+    background-color:var(--bg);background-image:radial-gradient(var(--grid-dot) 1.1px,transparent 1.1px);
+    background-size:22px 22px;overflow:hidden;}
+  .stage-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 14px;
+    background:var(--panel);border-bottom:1px solid var(--line);}
+  .stage-bar .sep{width:1px;height:24px;background:var(--line);margin:0 2px}
+  .mobile-only{display:none!important}
+  .cursor-readout{font-family:"IBM Plex Mono",monospace;font-size:12.5px;color:var(--muted);margin-left:auto;white-space:nowrap}
+  .preview-scroll{flex:1;min-height:0;overflow:auto;padding:22px;display:flex}
+  .preview-scroll svg{margin:auto;width:100%;height:100%;min-height:0;min-width:0;max-height:100%;filter:drop-shadow(var(--shadow))}
+  .preview-scroll.zoomed{display:block}
+  .preview-scroll.zoomed svg{width:var(--zoomw,150%);height:auto;max-width:none}
+  .stage-foot{display:flex;gap:14px;flex-wrap:wrap;padding:8px 14px;font-size:13px;color:var(--muted);
+    background:var(--panel);border-top:1px solid var(--line);}
+  .stage-foot b{color:var(--ink);font-family:"IBM Plex Mono",monospace;font-weight:600}
+  section{margin-bottom:22px}
+  section>h2{font-family:"Barlow Semi Condensed",sans-serif;font-size:17px;font-weight:700;letter-spacing:.06em;
+    text-transform:uppercase;margin:0 0 4px;display:flex;align-items:baseline;gap:8px;}
+  section>h2 .n{font-family:"IBM Plex Mono",monospace;font-size:11px;color:var(--accent-ink);background:var(--accent);
+    border-radius:50%;width:19px;height:19px;display:inline-flex;align-items:center;justify-content:center;flex:none;align-self:center;}
+  .hint{font-size:13px;color:var(--muted);margin:0 0 10px;line-height:1.45}
+  .hint b{color:var(--ink)}
+  .type-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+  .type-card{text-align:left;border:1px solid var(--line);background:var(--card);border-radius:var(--radius);
+    padding:10px 12px;min-height:58px;}
+  .type-card b{display:block;font-size:15.5px;line-height:1.15}
+  .type-card span{display:block;font-size:12.5px;color:var(--muted);margin-top:2px;line-height:1.3;font-family:"IBM Plex Mono",monospace}
+  .type-card[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}
+  .grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+  .field label{display:block;font-size:13px;font-weight:600;margin-bottom:4px;line-height:1.25}
+  .field label small{display:block;font-weight:400;color:var(--muted);font-size:12px}
+  .input-wrap{display:flex;align-items:stretch}
+  .input-wrap input{width:100%;border:1px solid var(--line);border-radius:9px;background:var(--card);
+    padding:8px 10px;font-family:"IBM Plex Mono",monospace;font-size:16px;font-weight:600;min-width:0}
+  .input-wrap .unit{display:flex;align-items:center;padding:0 9px;margin-left:-1px;border:1px solid var(--line);
+    border-left:0;border-radius:0 9px 9px 0;background:var(--accent-soft);font-size:13px;font-weight:700;color:var(--muted);}
+  .input-wrap input.has-unit{border-radius:9px 0 0 9px}
+  .readout{margin-top:12px;border:1px solid var(--line);border-radius:var(--radius);background:var(--card);
+    padding:11px 13px;font-size:14px;line-height:1.55;}
+  .readout .row{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  .readout .row b{font-family:"IBM Plex Mono",monospace;font-weight:600;text-align:right}
+  .badge{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12.5px;font-weight:700;
+    background:var(--accent-soft);color:var(--ink);border:1px solid var(--accent);}
+  .toggle-row{display:flex;flex-wrap:wrap;gap:8px}
+  .switch{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--card);
+    border-radius:999px;padding:7px 13px 7px 8px;font-weight:600;font-size:14px;min-height:40px;}
+  .switch .track{width:34px;height:19px;border-radius:999px;background:var(--line);position:relative;flex:none;transition:background .15s}
+  .switch .track::after{content:"";position:absolute;top:2.5px;left:3px;width:14px;height:14px;border-radius:50%;background:#fff;transition:left .15s;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+  .switch[aria-pressed="true"]{border-color:var(--accent)}
+  .switch[aria-pressed="true"] .track{background:var(--accent)}
+  .switch[aria-pressed="true"] .track::after{left:17px}
+  .seg-group{margin-bottom:14px}
+  .seg-group>h3{font-size:13.5px;margin:0 0 7px;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+  .seg-group>h3 span{font-family:"IBM Plex Mono",monospace;font-weight:600;color:var(--muted);font-size:12.5px}
+  .seg-list{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:7px}
+  .seg-row{display:flex;align-items:center;gap:6px}
+  .seg-row .idx{font-family:"IBM Plex Mono",monospace;font-size:11.5px;color:var(--accent-ink);background:var(--accent);
+    border-radius:50%;width:18px;height:18px;display:inline-flex;align-items:center;justify-content:center;flex:none}
+  .seg-row .input-wrap{flex:1;min-width:0}
+  .seg-row input{font-size:14.5px;padding:7px 8px}
+  .seg-row .unit{padding:0 6px;font-size:12px}
+  .span-box{border:1px solid var(--line);border-radius:var(--radius);background:var(--card);padding:11px 12px;margin-top:4px}
+  .span-box h3{font-size:13.5px;margin:0 0 8px}
+  .span-row{display:grid;grid-template-columns:64px minmax(0,1fr) minmax(0,1fr);gap:7px;align-items:center;margin-bottom:7px}
+  .span-row:last-child{margin-bottom:0}
+  .span-row label{font-size:12.5px;font-weight:600;color:var(--muted)}
+  select{width:100%;border:1px solid var(--line);border-radius:9px;background:var(--card);padding:8px 10px;font-size:14px;font-weight:500;min-width:0}
+  .text-input{width:100%;border:1px solid var(--line);border-radius:9px;background:var(--card);padding:8px 10px;font-size:14.5px}
+  .div-add{border:1px solid var(--line);border-radius:var(--radius);background:var(--card);padding:12px}
+  .div-add .grid2{margin-bottom:10px}
+  .div-list{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+  .div-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;border:1px solid var(--line);border-radius:10px;
+    background:var(--card);padding:7px 9px;font-size:13px;}
+  .div-row.selected{border-color:#d6006d;box-shadow:inset 0 0 0 1px #d6006d}
+  .div-row .orient{font-family:"IBM Plex Mono",monospace;font-weight:600;font-size:11px;border-radius:6px;padding:3px 7px;
+    background:var(--accent-soft);border:1px solid var(--accent);white-space:nowrap}
+  .div-row .pos{font-family:"IBM Plex Mono",monospace;font-weight:600;white-space:nowrap}
+  .div-row .from{color:var(--muted);white-space:nowrap}
+  .div-row select{width:auto;margin-left:auto;padding:5px 6px;font-size:12.5px;min-height:34px}
+  .div-row .del{border:1px solid var(--line);background:transparent;border-radius:8px;width:34px;min-height:34px;font-size:16px;line-height:1;flex:none}
+  .div-row .del:hover{border-color:var(--danger);color:var(--danger)}
+  .empty{font-size:13.5px;color:var(--muted);border:1px dashed var(--line);border-radius:var(--radius);padding:12px;text-align:center}
+  .flap-fields{margin-top:12px}
+  .flap-fields[hidden]{display:none}
+  .bobina-box{border:1px solid var(--accent);border-radius:var(--radius);background:var(--accent-soft);
+    padding:12px;margin-top:12px}
+  .bobina-box[hidden]{display:none}
+  .bobina-box h3{font-size:14.5px;margin:0 0 4px}
+  .bobina-box .hint{margin-bottom:10px}
+  .mirror-note{grid-column:1/-1;font-size:13px;color:var(--muted);border:1px dashed var(--accent);
+    border-radius:10px;padding:9px 11px;line-height:1.45;background:var(--accent-soft)}
+  .mirror-note b{color:var(--ink);font-family:"IBM Plex Mono",monospace;font-weight:600}
+  .reset-row{margin-top:10px}
+  .reset-row .btn{width:100%;justify-content:center}
+  .swatches{display:flex;gap:8px;flex-wrap:wrap}
+  .swatch{width:40px;height:40px;border-radius:10px;border:2px solid var(--line);padding:0;position:relative}
+  .swatch[aria-pressed="true"]{border-color:var(--ink);box-shadow:0 0 0 2px var(--panel),0 0 0 4px var(--ink)}
+  .swatch span{position:absolute;inset:auto 0 -18px 0;font-size:11px;color:var(--muted);text-align:center}
+  .swatch-wrap{padding-bottom:20px}
+  input[type="range"]{width:100%;accent-color:var(--accent);min-height:40px}
+  .export-btns{display:flex;flex-direction:column;gap:8px}
+  .export-btns .btn{justify-content:center;font-size:15.5px;padding:12px}
+  .toast{position:fixed;left:50%;bottom:calc(18px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    transform:translate(-50%,80px);background:var(--ink);color:var(--panel);padding:11px 18px;border-radius:999px;
+    font-weight:600;font-size:14.5px;z-index:60;transition:transform .25s;box-shadow:var(--shadow);max-width:92vw;text-align:center;}
+  .toast.show{transform:translate(-50%,0)}
+  @media (prefers-reduced-motion: reduce){.toast,.switch .track,.switch .track::after{transition:none}}
+  @media (max-width:920px){
+    main{grid-template-columns:1fr}
+    .stage{order:-1;height:62dvh;top:0;z-index:20;border-bottom:1px solid var(--line)}
+    .panel{height:auto;overflow:visible;position:static;border-right:0}
+    header{padding:8px 12px;position:static}
+    .mobile-only{display:inline-flex!important}
+    .brand p{display:none}
+    .brand h1{font-size:19px}
+    .cursor-readout{display:none}
+    .preview-scroll{padding:12px}
+    .foot-extra{display:none}
+    .stage-foot{font-size:12.5px;gap:10px;flex-wrap:nowrap;white-space:nowrap;overflow:hidden}
+    .seg-list{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+    .div-row .from{display:none}
+    .div-row select{margin-left:0}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="cmyk" aria-hidden="true"><i class="c"></i><i class="m"></i><i class="y"></i><i class="k"></i></div>
+    <div>
+      <h1>Gerador de Cotas</h1>
+      <p>Bobina, saco e pão de forma · tamanho real para CorelDRAW e Illustrator</p>
+    </div>
+  </div>
+  <div class="head-actions">
+    <button type="button" class="btn" data-action="reset" title="Voltar às medidas originais do modelo selecionado">↺ Resetar</button>
+    <div class="segmented" role="group" aria-label="Unidade de medida">
+      <button type="button" data-action="unit" data-unit="mm" aria-pressed="true">mm</button>
+      <button type="button" data-action="unit" data-unit="cm" aria-pressed="false">cm</button>
+    </div>
+    <button type="button" class="btn primary" data-action="download-svg">⬇ Baixar SVG</button>
+  </div>
+</header>
+
+<main>
+  <div class="panel" id="panel">
+
+    <section>
+      <h2><span class="n">1</span> Modelo de embalagem</h2>
+      <p class="hint">Modelos corrigidos pelos exemplos: cota total em <b>negrito</b>, intermediária e subdivisões em ciano, divisões internas tracejadas e medidas com <b>até 3 casas decimais</b>, sem zeros desnecessários (0,300 vira <b>0,3</b>). Tudo continua editável.</p>
+      <div class="type-grid" id="type-grid"></div>
+      <div class="reset-row">
+        <button type="button" class="btn" data-action="reset">↺ Resetar modelo atual</button>
+      </div>
+    </section>
+
+    <section>
+      <h2><span class="n">2</span> Medidas totais</h2>
+      <p class="hint" id="total-hint">Ao mudar o total, os trechos são <b>reescalados na mesma proporção</b>. Para mudar um trecho só, use a lista do passo 3 — o total acompanha a soma.</p>
+      <div class="grid2">
+        <div class="field">
+          <label for="in-w">Largura total</label>
+          <div class="input-wrap"><input id="in-w" class="has-unit" data-bind="totalW" inputmode="decimal" autocomplete="off"><span class="unit" data-unit-label>mm</span></div>
+        </div>
+        <div class="field">
+          <label for="in-h">Altura total <small id="h-note">sem a aba, quando houver</small></label>
+          <div class="input-wrap"><input id="in-h" class="has-unit" data-bind="totalH" inputmode="decimal" autocomplete="off"><span class="unit" data-unit-label>mm</span></div>
+        </div>
+      </div>
+      <div class="bobina-box" id="bobina-fields" hidden>
+        <h3>Medidas da bobina</h3>
+        <p class="hint" id="bobina-note">Defina o <b>centro</b>, a <b>solda lateral</b> (cada lado do centro), a <b>solda da boca</b> (topo) e a <b>solda do fundo</b> (base)<span id="bobina-note-laterais">, além das <b>laterais</b> (cada lado)</span>. Editar qualquer uma muda a medida total; mudar a <b>largura total</b> ajusta as margens das pontas e mudar a <b>altura total</b> ajusta o centro — as soldas ficam como estão.</p>
+        <div class="grid2" id="bobina-grid">
+          <div class="field"><label for="in-bob-centro-h">Centro — horizontal</label>
+            <div class="input-wrap"><input id="in-bob-centro-h" class="has-unit" data-bind="bobCentroH" inputmode="decimal" autocomplete="off"><span class="unit" data-unit-label>mm</span></div></div>
+          <div class="field"><label for="in-bob-centro-v">Centro — vertical</label>
+            <div class="input-wrap"><input id="in-bob-centro-v" class="has-unit" data-bind="bobCentroV" inputmode="decimal" autocomplete="off"><span class="unit" data-unit-label>mm</span></div></div>
+          <div class="field"><label for="in-bob-solda-lat">Solda lateral <small>cada lado do centro</small></label>
+            <div class="input-wrap"><input id="in-bob-solda-lat" class="has-unit" data-bind="bobSoldaLat" inputmode="decimal" autocomplete="off"><span class="unit" data-unit-label>mm</span></div></div>
+          <div class="field" id="field-laterais" hidden><label for="in-bob-laterais">Laterais <small>cada lado</small></label>
+            <div class="input-wrap"><input id="in-bob-laterais" class="has-unit" data-bind="bobLaterais" inputmode="decimal" autocomplete="off"><span class="unit" data-unit-label>mm</span></div></div>
+          <div class="field"><label for="in-bob-boca">Solda boca <small>topo</small></label>
+            <div class="input-wrap"><input id="in-bob-boca" class="has-unit" data-bind="bobBoca" inputmode="decimal" autocomplete="off"><span class="unit" data-unit-label>mm</span></div></div>
+          <div class="field"><label for="in-bob-fundo">Solda fundo <small>base</small></label>
+            <div class="input-wrap"><input id="in-bob-fundo" class="has-unit" data-bind="bobFundo" inputmode="decimal" autocomplete="off"><span class="unit" data-unit-label>mm</span></div></div>
+        </div>
+      </div>
+      <div class="toggle-row" style="margin-top:12px">
+        <button type="button" class="switch" data-action="toggle-flap" aria-pressed="false"><span class="track"></span>Aba inferior com furos</button>
+      </div>
+      <div class="flap-fields" id="flap-fields" hidden>
+        <div class="grid2">
+          <div class="field"><label for="in-flap-h">Altura da aba</label>
+            <div class="input-wrap"><input id="in-flap-h" class="has-unit" data-bind="flapH" inputmode="decimal" autocomplete="off"><span class="unit" data-unit-label>mm</span></div></div>
+          <div class="field"><label for="in-hole-dia">Diâmetro do furo</label>
+            <div class="input-wrap"><input id="in-hole-dia" class="has-unit" data-bind="holeDia" inputmode="decimal" autocomplete="off"><span class="unit" data-unit-label>mm</span></div></div>
+          <div class="field"><label for="in-hole-spacing">Distância entre furos</label>
+            <div class="input-wrap"><input id="in-hole-spacing" class="has-unit" data-bind="holeSpacing" inputmode="decimal" autocomplete="off"><span class="unit" data-unit-label>mm</span></div></div>
+          <div class="field"><label for="in-hole-base">Centro do furo à base</label>
+            <div class="input-wrap"><input id="in-hole-base" class="has-unit" data-bind="holeBase" inputmode="decimal" autocomplete="off"><span class="unit" data-unit-label>mm</span></div></div>
+        </div>
+      </div>
+      <div class="readout">
+        <div class="row"><span>Embalagem</span><b id="ro-total">—</b></div>
+        <div class="row" id="ro-span-row"><span>Cota intermediária</span><b id="ro-span">—</b></div>
+        <div class="row"><span>Área da face</span><b id="ro-area">—</b></div>
+        <div class="row"><span>Fonte da cota principal</span><b id="ro-font">—</b></div>
+      </div>
+    </section>
+
+    <section>
+      <h2><span class="n">3</span> Trechos e cota intermediária</h2>
+      <p class="hint" id="seg-hint">Cada trecho é uma subdivisão da cota. Edite qualquer valor — ex.: <b>51,291</b> — e o desenho, a intermediária e o total se atualizam.</p>
+      <div class="seg-group">
+        <h3><span>Horizontal — da esquerda para a direita</span> <span id="segx-sum"></span></h3>
+        <div class="seg-list" id="segx-list"></div>
+      </div>
+      <div class="seg-group">
+        <h3><span id="segy-title">Vertical — de cima para baixo</span> <span id="segy-sum"></span></h3>
+        <div class="seg-list" id="segy-list"></div>
+      </div>
+      <div class="span-box">
+        <h3>Cota intermediária (soma de trechos)</h3>
+        <div class="span-row">
+          <label>Horizontal</label>
+          <select id="spanx-from" data-span="x-from" aria-label="Intermediária horizontal, trecho inicial"></select>
+          <select id="spanx-to" data-span="x-to" aria-label="Intermediária horizontal, trecho final"></select>
+        </div>
+        <div class="span-row">
+          <label>Vertical</label>
+          <select id="spany-from" data-span="y-from" aria-label="Intermediária vertical, trecho inicial"></select>
+          <select id="spany-to" data-span="y-to" aria-label="Intermediária vertical, trecho final"></select>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2><span class="n">4</span> Divisões</h2>
+      <p class="hint">Crie uma divisão pelo <b>deslocamento</b> — ex.: <b>5 mm</b> ou <b>0,5 cm</b> — ou ative <b>＋ Vertical / ＋ Horizontal</b> na barra do desenho e <b>clique na embalagem</b>. Arraste uma linha tracejada para ajustar; com ela selecionada, as setas movem e <b>Delete</b> exclui.</p>
+      <div class="div-add">
+        <div class="grid2">
+          <div class="field">
+            <label>Orientação</label>
+            <div class="segmented" style="display:flex">
+              <button type="button" data-action="add-orient" data-orient="v" aria-pressed="true" style="flex:1">Vertical</button>
+              <button type="button" data-action="add-orient" data-orient="h" aria-pressed="false" style="flex:1">Horizontal</button>
+            </div>
+          </div>
+          <div class="field">
+            <label for="in-add-offset">Deslocar</label>
+            <div class="input-wrap"><input id="in-add-offset" class="has-unit" data-bind="addOffset" inputmode="decimal" autocomplete="off"><span class="unit" data-unit-label>mm</span></div>
+          </div>
+          <div class="field">
+            <label for="in-add-ref">A partir de</label>
+            <select id="in-add-ref" data-bind="addRef">
+              <option value="start">Esquerda / topo</option>
+              <option value="last">Última divisão</option>
+              <option value="end">Direita / fundo</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="in-add-style">Traço</label>
+            <select id="in-add-style" data-bind="addStyle">
+              <option value="dashed">Tracejada</option>
+              <option value="solid">Cheia</option>
+              <option value="dashdot">Dobra (traço-ponto)</option>
+            </select>
+          </div>
+        </div>
+        <div class="field" style="margin-bottom:10px">
+          <label for="in-add-label">Rótulo da divisão <small>opcional — ex.: FUNDO, ZIP, DOBRA</small></label>
+          <input id="in-add-label" class="text-input" data-bind="addLabel" autocomplete="off" placeholder="Sem rótulo">
+        </div>
+        <button type="button" class="btn primary" data-action="add-div" style="width:100%;justify-content:center">＋ Adicionar divisão</button>
+      </div>
+      <div class="div-list" id="div-list"></div>
+    </section>
+
+    <section>
+      <h2><span class="n">5</span> Cotas e fonte</h2>
+      <p class="hint">Regra automática: face <b>maior que 40 cm²</b> → fonte principal <b>32 pt</b> (acima de 30 pt) e subdivisões de 25 pt; face <b>até 40 cm²</b> → <b>15 pt</b> e subdivisões de 12 pt, como nos modelos.</p>
+      <div class="toggle-row" style="margin-bottom:10px">
+        <button type="button" class="switch" data-action="toggle" data-key="autoFont" aria-pressed="true"><span class="track"></span>Fonte automática (regra dos 40 cm²)</button>
+      </div>
+      <div class="field">
+        <label for="in-font">Fonte principal manual — <span id="font-val">32 pt</span></label>
+        <input id="in-font" type="range" min="10" max="60" step="1" value="32" data-bind="fontPt">
+      </div>
+      <div class="grid2" style="margin-top:6px">
+        <div class="field">
+          <label>Casas decimais (máx.) <small style="display:block;font-weight:400;color:var(--muted);font-size:12px">zeros no fim são cortados: 0,300 → 0,3</small></label>
+          <div class="segmented" style="display:flex" id="decimals-seg">
+            <button type="button" data-action="decimals" data-v="0" style="flex:1">0</button>
+            <button type="button" data-action="decimals" data-v="1" style="flex:1">1</button>
+            <button type="button" data-action="decimals" data-v="2" style="flex:1">2</button>
+            <button type="button" data-action="decimals" data-v="3" aria-pressed="true" style="flex:1">3</button>
+          </div>
+        </div>
+        <div class="field">
+          <label>Cor das linhas de cota</label>
+          <div class="swatches" id="swatches"></div>
+        </div>
+      </div>
+      <div class="toggle-row" style="margin-top:8px">
+        <button type="button" class="switch" data-action="toggle" data-key="showTotal" aria-pressed="true"><span class="track"></span>Cota total</button>
+        <button type="button" class="switch" data-action="toggle" data-key="showSegments" aria-pressed="true"><span class="track"></span>Subdivisões</button>
+        <button type="button" class="switch" data-action="toggle" data-key="showSpan" aria-pressed="true"><span class="track"></span>Intermediária</button>
+        <button type="button" class="switch" data-action="toggle" data-key="showGroups" aria-pressed="true"><span class="track"></span>Faces / metades</button>
+        <button type="button" class="switch" data-action="toggle" data-key="showLabels" aria-pressed="true"><span class="track"></span>Título e anotações</button>
+      </div>
+    </section>
+
+    <section>
+      <h2><span class="n">6</span> Exportar</h2>
+      <p class="hint">O <b>SVG sai em tamanho real (mm)</b>, com textos editáveis em Arial Narrow: abra ou importe no <b>CorelDRAW</b> ou no <b>Illustrator</b> e posicione sobre a arte. Confira a medida total ao importar — se o programa pedir escala, mantenha 100%.</p>
+      <div class="export-btns">
+        <button type="button" class="btn primary" data-action="download-svg">⬇ Baixar SVG — Corel / Illustrator</button>
+        <button type="button" class="btn" data-action="download-png">Baixar PNG (prévia)</button>
+        <button type="button" class="btn" data-action="copy-summary">Copiar resumo das medidas</button>
+      </div>
+      <div class="readout">
+        <div class="row"><span>Folha do arquivo (com cotas)</span><b id="ro-sheet">—</b></div>
+        <div class="row"><span>Arquivo</span><b id="ro-file">—</b></div>
+      </div>
+    </section>
+  </div>
+
+  <div class="stage">
+    <div class="stage-bar">
+      <button type="button" class="btn small" data-action="mode" data-mode="select" aria-pressed="true">✥ Mover linhas</button>
+      <button type="button" class="btn small" data-action="mode" data-mode="add-v" aria-pressed="false">＋ Vertical</button>
+      <button type="button" class="btn small" data-action="mode" data-mode="add-h" aria-pressed="false">＋ Horizontal</button>
+      <span class="sep" aria-hidden="true"></span>
+      <button type="button" class="btn small" data-action="zoom" data-z="out" aria-label="Diminuir zoom">−</button>
+      <button type="button" class="btn small" data-action="zoom" data-z="fit">Ajustar</button>
+      <button type="button" class="btn small" data-action="zoom" data-z="in" aria-label="Aumentar zoom">+</button>
+      <button type="button" class="btn small primary mobile-only" data-action="download-svg">⬇ SVG</button>
+      <span class="cursor-readout" id="cursor-readout">passe o cursor sobre a embalagem</span>
+    </div>
+    <div class="preview-scroll" id="preview-scroll"></div>
+    <div class="stage-foot">
+      <span>Embalagem: <b id="foot-total">—</b></span>
+      <span class="foot-extra">Intermediária: <b id="foot-span">—</b></span>
+      <span class="foot-extra">Área da face: <b id="foot-area">—</b></span>
+      <span>Fonte: <b id="foot-font">—</b></span>
+    </div>
+  </div>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function(){
+"use strict";
+/* ============================================================
+   Gerador de Cotas — modelos do PDF (COTAS JORGE), editáveis.
+   Estado interno sempre em milímetros. Cada eixo é uma lista
+   de trechos; as divisões internas são as fronteiras entre
+   trechos. Alguns trechos guardam frações de 0,001 mm para
+   que total, intermediária e subdivisões arredondem todos
+   para os valores impressos no modelo (ex.: 51,291 + 135,959
+   + 51,291 = 238,540).
+   ============================================================ */
+var PRESETS = {
+  "bobina-normal": {
+    name:"Bobina normal", title:"BOBINA NORMAL",
+    segX:[63.23, 51.2906, 135.9588, 51.2906, 63.23],
+    segY:[53.61045, 142.7791, 53.61045],
+    spanX:{from:1,to:4}, spanY:null, groupsX:null, groupsY:null,
+    solidX:[], solidY:[], annotations:[], flap:false
+  },
+  "bobina-laterais": {
+    name:"Bobina com área de laterais", title:"BOBINA COM ÁREA DE LATERAIS",
+    segX:[27.53049, 51.2906, 22.1436, 91.6716, 22.1436, 51.2906, 27.53049],
+    segY:[11.629, 142.779, 11.629],
+    spanX:{from:1,to:6}, spanY:null, groupsX:null, groupsY:null,
+    solidX:[], solidY:[], annotations:[], flap:false
+  },
+  "saco-frente": {
+    name:"Saco só frente", title:"SACO SÓ FRENTE",
+    segX:[11.629, 142.779, 11.629],
+    segY:[30, 201.798, 30],
+    spanX:null, spanY:null, groupsX:null, groupsY:null,
+    solidX:[], solidY:[], annotations:[], flap:false
+  },
+  "saco-frente-verso": {
+    name:"Saco frente e verso", title:"SACO FRENTE E VERSO",
+    segX:[11.629, 142.779, 11.629],
+    segY:[20, 220, 20, 20, 220, 20],
+    spanX:null, spanY:null, groupsX:null, groupsY:[0,3,6],
+    solidX:[], solidY:[3],
+    annotations:[{kind:"right-y", point:3, text:"DIVISÃO DE FRENTE E VERSO"}],
+    flap:false
+  },
+  "pao-de-forma": {
+    name:"Embalagem de pão de forma", title:"EMBALAGEM DE PÃO DE FORMA",
+    segX:[12.347, 40.1536, 99.9998, 40.1526, 12.347],
+    segY:[20.599, 185.806, 173.116, 70.479, 70.479, 173.116, 185.806, 20.599],
+    spanX:{from:1,to:4}, spanY:null, groupsX:null, groupsY:[0,4,8],
+    solidX:[], solidY:[4],
+    annotations:[
+      {kind:"segment-x", seg:2, text:"FRENTE DO PÃO"},
+      {kind:"side-span-y", from:3, to:5, text:"SANFONA FUNDO"}
+    ],
+    flap:true
+  },
+  "personalizado": {
+    name:"Personalizado", title:"PERSONALIZADO",
+    segX:[200], segY:[200],
+    spanX:null, spanY:null, groupsX:null, groupsY:null,
+    solidX:[], solidY:[], annotations:[], flap:false
+  }
+};
+var COLORS = [
+  {name:"Ciano",hex:"#00a3e0"},{name:"Preto",hex:"#1a1a1a"},
+  {name:"Magenta",hex:"#d6006d"},{name:"Verde",hex:"#009444"},
+  {name:"Vermelho",hex:"#e30613"}
+];
+var state = {
+  type:"bobina-normal", unit:"mm", title:"",
+  segX:[], segY:[], spanX:null, spanY:null, groupsX:null, groupsY:null,
+  stylesX:[], stylesY:[], labelsX:[], labelsY:[], annotations:[],
+  flapOn:false, flap:{h:50, holeDia:14, holeSpacing:120, holeBase:20},
+  selected:null, /* {axis:"x"|"y", point:n} */
+  addOrient:"v", addOffsetMm:5, addRef:"start", addStyle:"dashed", addLabel:"",
+  autoFont:true, fontPt:32, decimals:3, color:"#00a3e0",
+  showTotal:true, showSegments:true, showSpan:true, showGroups:true, showLabels:true,
+  mode:"select", zoom:1
+};
+var PT_MM = 25.4/72, RED = "#ed1b24";
+var $ = function(s,r){return (r||document).querySelector(s);};
+var $$ = function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s));};
+function clamp(v,a,b){return Math.min(b,Math.max(a,v));}
+function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
+function num(n){return Math.round(n*1000)/1000;}
+function sum(a){return a.reduce(function(s,v){return s+v;},0);}
+function cum(a){var out=[0];a.forEach(function(v){out.push(out[out.length-1]+v);});return out;}
+function totalW(){return sum(state.segX);}
+function totalH(){return sum(state.segY);}
+function isBobina(){return state.type==="bobina-normal"||state.type==="bobina-laterais";}
+function isMirrorFV(){return state.type==="saco-frente-verso";}
+/* Bobina: centro no meio; solda lateral é o trecho ao lado do centro na
+   horizontal; boca (topo) e fundo (base) são os trechos verticais das
+   pontas; na bobina com laterais, as laterais ficam fora da solda lateral.
+   Os trechos horizontais das pontas são as margens do passo. */
+function bobinaMap(){
+  if(state.type==="bobina-laterais")
+    return {centroH:3,centroV:1,soldaLat:[2,4],laterais:[1,5],margem:[0,6]};
+  return {centroH:2,centroV:1,soldaLat:[1,3],laterais:null,margem:[0,4]};
+}
+function bobinaStructureOk(){
+  return isBobina()&&state.segX.length===PRESETS[state.type].segX.length&&state.segY.length===3;
+}
+function clone(o){return o==null?null:JSON.parse(JSON.stringify(o));}
+
+/* ---------- formatação ---------- */
+function toUnit(mm){return state.unit==="cm"?mm/10:mm;}
+function fromUnit(v){return state.unit==="cm"?v*10:v;}
+function trimZeros(s){
+  if(s.indexOf(".")>=0)s=s.replace(/0+$/,"").replace(/\.$/,"");
+  if(s==="-0")s="0";
+  return s.replace(".",",");
+}
+/* casas decimais é o máximo: 0,300 -> 0,3 · 365,000 -> 365 · 238,540 -> 238,54 */
+function fmtFixed(mm,withUnit){
+  var s=trimZeros(toUnit(mm).toFixed(state.decimals));
+  return withUnit?s+" "+state.unit:s;
+}
+function fmtTrim(mm,withUnit,dec){
+  var s=toUnit(mm).toFixed(dec==null?3:dec);
+  if(s.indexOf(".")>=0)s=s.replace(/0+$/,"").replace(/\.$/,"");
+  s=s.replace(".",",");
+  return withUnit?s+" "+state.unit:s;
+}
+function fmtInput(mm){
+  /* em cm, 4 casas guardam o milésimo de mm (51,291 mm = 5,1291 cm) */
+  return trimZeros(toUnit(mm).toFixed(state.unit==="cm"?4:3));
+}
+function parseInput(str){
+  if(str==null)return NaN;
+  return parseFloat(String(str).replace(/\s/g,"").replace(",","."));
+}
+function faceAreaCm2(){
+  var gx=state.groupsX?state.groupsX.length-1:1;
+  var gy=state.groupsY?state.groupsY.length-1:1;
+  return totalW()*totalH()/(gx*gy)/100;
+}
+function mainFontPt(){
+  if(state.autoFont)return faceAreaCm2()>40?32:15;
+  return state.fontPt;
+}
+function subFontPt(){return Math.max(8,Math.round(mainFontPt()*0.78));}
+function spanValue(span,seg){
+  if(!span)return null;
+  var c=cum(seg);return c[span.to]-c[span.from];
+}
+function textWidthMm(str,fontMm,bold){
+  /* Arial Narrow aproximada */
+  var w=0;
+  for(var i=0;i<str.length;i++){
+    var c=str[i],f=0.45;
+    if(c===" ")f=0.25;else if(c===",")f=0.25;else if(c==="m")f=0.72;
+    else if(c>="A"&&c<="Z")f=0.58;else if(c==="Ã"||c==="Á"||c==="É")f=0.58;
+    w+=f;
+  }
+  return w*fontMm*(bold?1.05:1);
+}
+
+/* ============================================================
+   Desenho (mm reais; origem no canto superior esquerdo da
+   embalagem, cotas acima e à esquerda, anotações à direita)
+   ============================================================ */
+function axisLevels(seg,span,groups,mainMm,subMm){
+  var c=cum(seg),total=c[c.length-1],lv=[];
+  if(state.showSegments&&seg.length>1)
+    lv.push({pts:c,fontMm:subMm,bold:false,kind:"seg"});
+  if(state.showSpan&&span)
+    lv.push({pts:[c[span.from],c[span.to]],fontMm:subMm,bold:false,kind:"span"});
+  var hasGroups=state.showGroups&&groups&&groups.length>1;
+  if(hasGroups)
+    lv.push({pts:groups.map(function(p){return c[p];}),fontMm:mainMm,bold:true,kind:"group"});
+  if(state.showTotal&&!(lv.length===1&&lv[0].kind==="seg"&&seg.length===1))
+    lv.push({pts:[0,total],fontMm:hasGroups?subMm:mainMm,bold:!hasGroups,kind:"total"});
+  var off=0;
+  lv.forEach(function(l,idx){
+    off+=idx===0?l.fontMm*1.5:l.fontMm*1.9;
+    l.offset=off;
+  });
+  return lv;
+}
+
+function buildDrawing(){
+  var W=totalW(),H=totalH();
+  var mainMm=mainFontPt()*PT_MM,subMm=subFontPt()*PT_MM,col=state.color;
+  var cumX=cum(state.segX),cumY=cum(state.segY);
+  var topLevels=axisLevels(state.segX,state.spanX,state.groupsX,mainMm,subMm);
+  var leftLevels=axisLevels(state.segY,state.spanY,state.groupsY,mainMm,subMm);
+  var flapH=state.flapOn?state.flap.h:0;
+  var titleMm=mainMm*1.35;
+  var titleH=(state.showLabels&&state.title)?titleMm*1.9:0;
+  var topExtent=(topLevels.length?topLevels[topLevels.length-1].offset+mainMm*1.2:mainMm)+titleH;
+  var leftExtent=leftLevels.length?leftLevels[leftLevels.length-1].offset+mainMm*1.2:mainMm;
+
+  /* espaço à direita para anotações e cota lateral (sanfona) */
+  var rightExtent=mainMm*0.9;
+  if(state.showLabels){
+    state.annotations.forEach(function(a){
+      var need=subMm*1.6+textWidthMm(a.text,subMm,false);
+      if(a.kind==="side-span-y")need+=subMm*1.6;
+      rightExtent=Math.max(rightExtent,need);
+    });
+  }
+  var sheetW=leftExtent+W+rightExtent;
+  var sheetH=topExtent+H+flapH+mainMm*0.9;
+  var ox=leftExtent,oy=topExtent;
+  var s=[];
+  s.push('<rect x="0" y="0" width="'+num(sheetW)+'" height="'+num(sheetH)+'" fill="#ffffff"/>');
+  s.push('<g transform="translate('+num(ox)+' '+num(oy)+')">');
+
+  if(state.showLabels&&state.title){
+    s.push('<text x="'+num(W/2)+'" y="'+num(-topExtent+titleMm)+'" font-family="Arial, Helvetica, sans-serif" font-size="'+num(titleMm)+'" fill="'+RED+'" text-anchor="middle">'+esc(state.title)+'</text>');
+  }
+
+  /* ---- embalagem e divisões internas ---- */
+  s.push('<g id="embalagem">');
+  s.push('<rect x="0" y="0" width="'+num(W)+'" height="'+num(H+flapH)+'" fill="#ffffff" stroke="#222222" stroke-width="0.35"/>');
+  if(flapH>0)s.push(line(0,H,W,H,"#222222",0.35));
+  var i,p;
+  for(i=1;i<cumX.length-1;i++){
+    p=cumX[i];
+    s.push(boundaryLine("x",i,p,0,p,H));
+    if(state.labelsX[i-1])s.push(divLabel(state.labelsX[i-1],p+mainMm*0.4,H-mainMm*0.5,-90));
+    s.push('<line data-boundary="x:'+i+'" x1="'+num(p)+'" y1="0" x2="'+num(p)+'" y2="'+num(H)+'" stroke="rgba(0,0,0,0)" stroke-width="'+num(Math.max(3,W*0.014))+'" style="cursor:ew-resize"/>');
+  }
+  for(i=1;i<cumY.length-1;i++){
+    p=cumY[i];
+    s.push(boundaryLine("y",i,0,p,W,p));
+    if(state.labelsY[i-1])s.push(divLabel(state.labelsY[i-1],W-mainMm*0.5,p-mainMm*0.4,0));
+    s.push('<line data-boundary="y:'+i+'" x1="0" y1="'+num(p)+'" x2="'+num(W)+'" y2="'+num(p)+'" stroke="rgba(0,0,0,0)" stroke-width="'+num(Math.max(3,H*0.014))+'" style="cursor:ns-resize"/>');
+  }
+  s.push('</g>');
+
+  /* ---- aba com furos ---- */
+  if(flapH>0){
+    var f=state.flap,cy=H+flapH-f.holeBase,r=f.holeDia/2;
+    var hx1=W/2-f.holeSpacing/2,hx2=W/2+f.holeSpacing/2;
+    s.push('<g id="aba">');
+    [hx1,hx2].forEach(function(hx){
+      s.push('<circle cx="'+num(hx)+'" cy="'+num(cy)+'" r="'+num(r)+'" fill="#ffffff" stroke="#222222" stroke-width="0.3"/>');
+      s.push(line(hx,cy-r-1.5,hx,cy+r+1.5,"#888888",0.15));
+      s.push(line(hx-r-1.5,cy,hx+r+1.5,cy,"#888888",0.15));
+    });
+    /* distância entre furos */
+    var dy=cy-r-subMm*1.15;
+    s.push(line(hx1,dy,hx2,dy,col,0.2));
+    s.push(line(hx1,dy-subMm*0.35,hx1,cy-r-0.5,col,0.16,' stroke-opacity="0.6"'));
+    s.push(line(hx2,dy-subMm*0.35,hx2,cy-r-0.5,col,0.16,' stroke-opacity="0.6"'));
+    s.push(cotaText(fmtTrim(f.holeSpacing,true,0),(hx1+hx2)/2,dy-subMm*0.3,subMm,false,0));
+    /* diâmetro, junto ao furo direito */
+    s.push(cotaText(fmtTrim(f.holeDia,true,0),hx2-r-subMm*0.55,cy,subMm,false,-90));
+    /* centro do furo à base, junto ao furo esquerdo */
+    var bx=hx1-r-subMm*0.9;
+    s.push(line(bx,cy,bx,H+flapH,col,0.2));
+    s.push(line(bx-subMm*0.3,cy,hx1-r-0.5,cy,col,0.16,' stroke-opacity="0.6"'));
+    s.push(line(bx-subMm*0.3,H+flapH,hx1,H+flapH,col,0.16,' stroke-opacity="0.6"'));
+    s.push(cotaText(fmtTrim(f.holeBase,true,0),bx-subMm*0.35,(cy+H+flapH)/2,subMm,false,-90));
+    /* altura da aba, à esquerda, alinhada à cota mais externa */
+    var ax=leftLevels.length?-leftLevels[leftLevels.length-1].offset:-mainMm;
+    s.push(line(ax,H,ax,H+flapH,col,0.2));
+    s.push(line(ax-subMm*0.4,H,0,H,col,0.16,' stroke-opacity="0.6"'));
+    s.push(line(ax-subMm*0.4,H+flapH,0,H+flapH,col,0.16,' stroke-opacity="0.6"'));
+    s.push(cotaText(fmtTrim(flapH,true,0),ax-subMm*0.35,H+flapH/2,subMm,false,-90));
+    s.push('</g>');
+  }
+
+  /* ---- cotas ---- */
+  s.push('<g id="cotas">');
+  if(topLevels.length){
+    var topOff=topLevels[topLevels.length-1].offset;
+    cumX.forEach(function(x){s.push(line(x,-mainMm*0.22,x,-topOff-mainMm*0.5,col,0.15,' stroke-opacity="0.55"'));});
+  }
+  if(leftLevels.length){
+    var leftOff=leftLevels[leftLevels.length-1].offset;
+    cumY.forEach(function(y){s.push(line(-mainMm*0.22,y,-leftOff-mainMm*0.5,y,col,0.15,' stroke-opacity="0.55"'));});
+  }
+  topLevels.forEach(function(l){s.push(chainH(l));});
+  leftLevels.forEach(function(l){s.push(chainV(l));});
+  s.push('</g>');
+
+  /* ---- anotações em vermelho ---- */
+  if(state.showLabels&&state.annotations.length){
+    s.push('<g id="anotacoes">');
+    state.annotations.forEach(function(a){
+      if(a.kind==="right-y"){
+        var y=cumY[a.point];
+        s.push(line(W,y,W+subMm*0.9,y,RED,0.2));
+        s.push(annotText(a.text,W+subMm*1.25,y));
+      }else if(a.kind==="segment-x"){
+        var x0=cumX[a.seg],x1=cumX[a.seg+1];
+        var tx=W+subMm*1.25,ty=subMm*1.5;
+        s.push(line((x0+x1)/2+ (x1-x0)*0.28,-subMm*0.4,tx-subMm*0.3,ty-subMm*0.3,RED,0.18));
+        s.push(annotText(a.text,tx,ty));
+      }else if(a.kind==="side-span-y"){
+        var y1=cumY[a.from],y2=cumY[a.to],sx=W+subMm*1.1;
+        if(state.showSpan){
+          s.push(line(sx,y1,sx,y2,col,0.2));
+          s.push(line(W,y1,sx+subMm*0.4,y1,col,0.15,' stroke-opacity="0.6"'));
+          s.push(line(W,y2,sx+subMm*0.4,y2,col,0.15,' stroke-opacity="0.6"'));
+          s.push(cotaText(fmtFixed(y2-y1,true),sx+subMm*0.45,(y1+y2)/2,subMm,false,-90));
+        }
+        var ay=(y1+y2)/2,ax2=sx+subMm*1.7;
+        s.push(line(ax2-subMm*0.25,ay,ax2+subMm*0.2,ay,RED,0.2));
+        s.push(annotText(a.text,ax2+subMm*0.45,ay));
+      }
+    });
+    s.push('</g>');
+  }
+  s.push('</g>');
+  return {inner:s.join("\n"),sheetW:sheetW,sheetH:sheetH,ox:ox,oy:oy,W:W,H:H,flapH:flapH};
+
+  function line(x1,y1,x2,y2,stroke,w,extra){
+    return '<line x1="'+num(x1)+'" y1="'+num(y1)+'" x2="'+num(x2)+'" y2="'+num(y2)+'" stroke="'+stroke+'" stroke-width="'+num(w)+'"'+(extra||"")+'/>';
+  }
+  function boundaryLine(axis,point,x1,y1,x2,y2){
+    var style=(axis==="x"?state.stylesX:state.stylesY)[point-1]||"dashed";
+    var sel=state.selected&&state.selected.axis===axis&&state.selected.point===point;
+    var stroke=sel?"#d6006d":(style==="solid"?"#222222":"#555555");
+    var w=sel?0.5:(style==="solid"?0.32:0.2);
+    var dash=style==="dashed"?' stroke-dasharray="2.4 1.7"'
+            :style==="dashdot"?' stroke-dasharray="4.5 1.5 0.9 1.5"':"";
+    return line(x1,y1,x2,y2,stroke,w,dash);
+  }
+  function divLabel(text,x,y,rot){
+    var t=rot?' transform="rotate('+rot+' '+num(x)+' '+num(y)+')"':"";
+    return '<text x="'+num(x)+'" y="'+num(y)+'" font-family="Arial Narrow, Arial, sans-serif" font-size="'+num(subMm)+'" font-weight="bold" letter-spacing="'+num(subMm*0.15)+'" fill="#555555" stroke="#ffffff" stroke-width="'+num(subMm*0.2)+'" paint-order="stroke" text-anchor="'+(rot?"start":"end")+'"'+t+'>'+esc(text.toUpperCase())+'</text>';
+  }
+  function cotaText(text,x,y,fontMm,bold,rot){
+    var t=rot?' transform="rotate('+rot+' '+num(x)+' '+num(y)+')"':"";
+    return '<text x="'+num(x)+'" y="'+num(y)+'" font-family="Arial Narrow, Arial, Helvetica, sans-serif" font-size="'+num(fontMm)+'"'+(bold?' font-weight="bold"':"")+' fill="#111111" text-anchor="middle"'+(rot?' dominant-baseline="middle"':"")+t+'>'+esc(text)+'</text>';
+  }
+  function annotText(text,x,y){
+    return '<text x="'+num(x)+'" y="'+num(y)+'" font-family="Arial, Helvetica, sans-serif" font-size="'+num(subMm)+'" fill="'+RED+'" dominant-baseline="middle">'+esc(text)+'</text>';
+  }
+  function chainH(l){
+    var out=[],y=-l.offset,tick=l.fontMm*0.36;
+    out.push(line(l.pts[0],y,l.pts[l.pts.length-1],y,col,0.2));
+    l.pts.forEach(function(x){out.push(line(x,y-tick,x,y+tick,col,0.2));});
+    for(var j=0;j<l.pts.length-1;j++){
+      var seg=l.pts[j+1]-l.pts[j],mid=(l.pts[j]+l.pts[j+1])/2;
+      out.push(cotaText(fmtFixed(seg,true),mid,y-l.fontMm*0.3,l.fontMm,l.bold,0));
+    }
+    return out.join("\n");
+  }
+  function chainV(l){
+    var out=[],x=-l.offset,tick=l.fontMm*0.36;
+    out.push(line(x,l.pts[0],x,l.pts[l.pts.length-1],col,0.2));
+    l.pts.forEach(function(y){out.push(line(x-tick,y,x+tick,y,col,0.2));});
+    for(var j=0;j<l.pts.length-1;j++){
+      var seg=l.pts[j+1]-l.pts[j],mid=(l.pts[j]+l.pts[j+1])/2;
+      out.push(cotaText(fmtFixed(seg,true),x-l.fontMm*0.34,mid,l.fontMm,l.bold,-90));
+    }
+    return out.join("\n");
+  }
+}
+
+function svgDocument(forExport){
+  var d=buildDrawing();
+  var title="Cotas — "+PRESETS[state.type].name+" "+fmtFixed(totalW(),true)+" x "+fmtFixed(totalH(),true);
+  if(forExport){
+    var inner=d.inner.replace(/<line data-boundary[^>]*\/>/g,"");
+    return '<?xml version="1.0" encoding="UTF-8"?>\n'+
+      '<!-- Gerador de Cotas · tamanho real em mm · textos editaveis (Arial Narrow) -->\n'+
+      '<svg xmlns="http://www.w3.org/2000/svg" width="'+num(d.sheetW)+'mm" height="'+num(d.sheetH)+'mm" viewBox="0 0 '+num(d.sheetW)+' '+num(d.sheetH)+'">\n'+
+      '<title>'+esc(title)+'</title>\n'+inner+'\n</svg>';
+  }
+  return {svg:'<svg id="drawing" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+num(d.sheetW)+' '+num(d.sheetH)+'" preserveAspectRatio="xMidYMid meet" role="img" aria-label="'+esc(title)+'">'+d.inner+
+    '<g id="guides" style="display:none;pointer-events:none">'+
+    '<line id="guide-v" stroke="#d6006d" stroke-width="0.2" stroke-dasharray="1.5 1.5"/>'+
+    '<line id="guide-h" stroke="#d6006d" stroke-width="0.2" stroke-dasharray="1.5 1.5"/></g></svg>',
+    geo:d};
+}
+
+/* ============================================================
+   Presets e edição de trechos/divisões
+   ============================================================ */
+function applyType(key){
+  var t=PRESETS[key];
+  state.type=key;state.title=t.title;
+  state.segX=t.segX.slice();state.segY=t.segY.slice();
+  state.spanX=clone(t.spanX);state.spanY=clone(t.spanY);
+  state.groupsX=clone(t.groupsX);state.groupsY=clone(t.groupsY);
+  state.annotations=clone(t.annotations)||[];
+  state.stylesX=state.segX.slice(1).map(function(_,i){return t.solidX.indexOf(i+1)>=0?"solid":"dashed";});
+  state.stylesY=state.segY.slice(1).map(function(_,i){return t.solidY.indexOf(i+1)>=0?"solid":"dashed";});
+  state.labelsX=state.segX.slice(1).map(function(){return "";});
+  state.labelsY=state.segY.slice(1).map(function(){return "";});
+  state.flapOn=!!t.flap;
+  if(t.flap)state.flap={h:50,holeDia:14,holeSpacing:120,holeBase:20};
+  state.selected=null;state.mode="select";state.zoom=1;
+  renderAll();
+}
+function scaleSegs(axis,newTotal){
+  var seg=axis==="x"?state.segX:state.segY;
+  var old=sum(seg);if(old<=0||newTotal<=0)return;
+  var factor=newTotal/old,acc=0;
+  for(var i=0;i<seg.length;i++){
+    if(i===seg.length-1)seg[i]=Math.max(0.1,newTotal-acc);
+    else{seg[i]=Math.round(seg[i]*factor*10000)/10000;acc+=seg[i];}
+  }
+}
+/* insere uma divisão na posição pos (mm) do eixo; devolve o ponto criado.
+   No saco frente e verso, a divisão vertical nasce espelhada no verso. */
+function insertBoundary(axis,pos,style,label){
+  if(isMirrorFV()&&axis==="y"){
+    var total=totalH(),mid=state.segY.length/2;
+    var point=insertBoundaryCore(axis,pos,style,label);
+    if(point==null)return null;
+    insertBoundaryCore(axis,total-pos,style,label);
+    var sel=point>mid?point+1:point;
+    state.selected={axis:axis,point:sel};
+    return sel;
+  }
+  return insertBoundaryCore(axis,pos,style,label);
+}
+function insertBoundaryCore(axis,pos,style,label){
+  var seg=axis==="x"?state.segX:state.segY;
+  var c=cum(seg),total=c[c.length-1];
+  if(pos<=0.05||pos>=total-0.05)return null;
+  for(var i=1;i<c.length-1;i++)if(Math.abs(c[i]-pos)<0.05)return null;
+  var k=0;while(k<seg.length-1&&c[k+1]<pos)k++;
+  var a=Math.round((pos-c[k])*1000)/1000,b=Math.round((seg[k]-a)*1000)/1000;
+  if(a<0.1||b<0.1)return null;
+  seg.splice(k,1,a,b);
+  var styles=axis==="x"?state.stylesX:state.stylesY;
+  var labels=axis==="x"?state.labelsX:state.labelsY;
+  styles.splice(k,0,style||"dashed");
+  labels.splice(k,0,label||"");
+  var point=k+1;
+  shiftIndices(axis,point,1);
+  state.selected={axis:axis,point:point};
+  return point;
+}
+function shiftIndices(axis,fromPoint,delta){
+  var span=axis==="x"?state.spanX:state.spanY;
+  if(span){
+    if(delta>0){if(span.from>=fromPoint)span.from+=delta;if(span.to>=fromPoint)span.to+=delta;}
+    else{if(span.from>fromPoint)span.from+=delta;if(span.to>fromPoint)span.to+=delta;}
+  }
+  var groups=axis==="x"?state.groupsX:state.groupsY;
+  if(groups)for(var i=0;i<groups.length;i++){
+    if(delta>0&&groups[i]>=fromPoint)groups[i]+=delta;
+    if(delta<0&&groups[i]>fromPoint)groups[i]+=delta;
+  }
+  state.annotations.forEach(function(a){
+    if(axis==="y"&&a.kind==="right-y"&&((delta>0&&a.point>=fromPoint)||(delta<0&&a.point>fromPoint)))a.point+=delta;
+    if(axis==="y"&&a.kind==="side-span-y"){
+      if((delta>0&&a.from>=fromPoint)||(delta<0&&a.from>fromPoint))a.from+=delta;
+      if((delta>0&&a.to>=fromPoint)||(delta<0&&a.to>fromPoint))a.to+=delta;
+    }
+    if(axis==="x"&&a.kind==="segment-x"&&a.seg>=fromPoint)a.seg+=delta;
+  });
+}
+function deleteBoundary(axis,point){
+  if(isMirrorFV()&&axis==="y"){
+    var mid=state.segY.length/2;
+    if(point===mid){
+      toast("A divisão de frente e verso fica no meio e não pode ser excluída. Edite os trechos da frente — o verso espelha.");
+      return;
+    }
+    var mirror=state.segY.length-point;
+    var notes=deleteBoundaryCore(axis,Math.max(point,mirror))||[];
+    notes=notes.concat(deleteBoundaryCore(axis,Math.min(point,mirror))||[]);
+    notes=notes.filter(function(n,i){return notes.indexOf(n)===i;});
+    state.selected=null;
+    renderAll();
+    toast("Divisão excluída na frente e no verso espelhado; os trechos vizinhos foram somados"+(notes.length?" ("+notes.join(", ")+")":"")+".");
+    return;
+  }
+  var notes2=deleteBoundaryCore(axis,point);
+  if(notes2==null)return;
+  state.selected=null;
+  renderAll();
+  toast("Divisão excluída; os trechos vizinhos foram somados"+(notes2.length?" ("+notes2.join(", ")+")":"")+".");
+}
+function deleteBoundaryCore(axis,point){
+  var seg=axis==="x"?state.segX:state.segY;
+  if(point<1||point>=seg.length)return null;
+  var span=axis==="x"?state.spanX:state.spanY;
+  var groups=axis==="x"?state.groupsX:state.groupsY;
+  var notes=[];
+  if(span&&(span.from===point||span.to===point)){
+    if(axis==="x")state.spanX=null;else state.spanY=null;
+    notes.push("cota intermediária removida");
+  }
+  if(groups&&groups.indexOf(point)>=0){
+    if(axis==="x")state.groupsX=null;else state.groupsY=null;
+    notes.push("cota de faces/metades removida");
+  }
+  state.annotations=state.annotations.filter(function(a){
+    if(axis==="y"&&a.kind==="right-y"&&a.point===point)return false;
+    if(axis==="y"&&a.kind==="side-span-y"&&(a.from===point||a.to===point))return false;
+    return true;
+  });
+  seg.splice(point-1,2,Math.round((seg[point-1]+seg[point])*1000)/1000);
+  (axis==="x"?state.stylesX:state.stylesY).splice(point-1,1);
+  (axis==="x"?state.labelsX:state.labelsY).splice(point-1,1);
+  shiftIndices(axis,point,-1);
+  return notes;
+}
+function moveBoundary(axis,point,pos){
+  if(isMirrorFV()&&axis==="y"){
+    if(point===state.segY.length/2)return; /* divisão frente/verso fixa no meio */
+    var total=totalH();
+    moveBoundaryCore(axis,point,pos);
+    moveBoundaryCore(axis,state.segY.length-point,total-pos);
+    return;
+  }
+  moveBoundaryCore(axis,point,pos);
+}
+function moveBoundaryCore(axis,point,pos){
+  var seg=axis==="x"?state.segX:state.segY;
+  var c=cum(seg);
+  var lo=c[point-1]+0.1,hi=c[point+1]-0.1;
+  pos=clamp(pos,lo,hi);
+  seg[point-1]=Math.round((pos-c[point-1])*1000)/1000;
+  seg[point]=Math.round((c[point+1]-pos)*1000)/1000;
+}
+
+/* ============================================================
+   Renderização do painel
+   ============================================================ */
+var previewEl=$("#preview-scroll"),lastGeo=null;
+function renderPreview(){
+  var r=svgDocument(false);lastGeo=r.geo;
+  previewEl.innerHTML=r.svg;applyZoom();
+}
+function applyZoom(){
+  var svg=$("#drawing");if(!svg)return;
+  if(state.zoom<=1.01){
+    previewEl.classList.remove("zoomed");
+    svg.style.width="100%";svg.style.height="100%";
+  }else{
+    previewEl.classList.add("zoomed");
+    svg.style.width=(state.zoom*100)+"%";svg.style.height="auto";
+  }
+}
+function presetTotal(t,axis){return sum(axis==="x"?t.segX:t.segY);}
+function renderTypeGrid(){
+  $("#type-grid").innerHTML=Object.keys(PRESETS).map(function(k){
+    var t=PRESETS[k];
+    var dims=fmtTrim(presetTotal(t,"x"),false,3)+" × "+fmtTrim(presetTotal(t,"y"),false,3)+" mm"+(t.flap?" + aba":"");
+    return '<button type="button" class="type-card" data-action="type" data-type="'+k+'" aria-pressed="'+(state.type===k)+'"><b>'+t.name+'</b><span>'+dims+'</span></button>';
+  }).join("");
+}
+function renderSwatches(){
+  $("#swatches").innerHTML=COLORS.map(function(c){
+    return '<span class="swatch-wrap"><button type="button" class="swatch" data-action="color" data-hex="'+c.hex+'" aria-pressed="'+(state.color===c.hex)+'" aria-label="Linhas em '+c.name+'" style="background:'+c.hex+'"><span>'+c.name+'</span></button></span>';
+  }).join("");
+}
+function segSumText(axis){
+  var seg=axis==="x"?state.segX:state.segY;
+  if(isMirrorFV()&&axis==="y"){
+    var front=sum(seg.slice(0,seg.length/2));
+    return "= "+fmtFixed(sum(seg),true)+" ("+fmtFixed(front,true)+" + "+fmtFixed(front,true)+" espelhado)";
+  }
+  return "= "+fmtFixed(sum(seg),true);
+}
+function renderSegList(axis){
+  var seg=axis==="x"?state.segX:state.segY;
+  var mirror=isMirrorFV()&&axis==="y";
+  var shown=mirror?seg.slice(0,seg.length/2):seg;
+  var html=shown.map(function(v,i){
+    return '<div class="seg-row"><span class="idx">'+(i+1)+'</span>'+
+      '<div class="input-wrap"><input class="has-unit" data-seg="'+axis+':'+i+'" inputmode="decimal" autocomplete="off" aria-label="Trecho '+(i+1)+' '+(axis==="x"?"horizontal":(mirror?"da frente":"vertical"))+'" value="'+fmtInput(v)+'"><span class="unit">'+state.unit+'</span></div></div>';
+  }).join("");
+  if(mirror){
+    var verso=seg.slice(seg.length/2).map(function(v){return fmtFixed(v,true);}).join(" · ");
+    html+='<div class="mirror-note">Verso espelhado automaticamente, de cima para baixo: <b>'+verso+'</b>. Edite só os trechos da frente acima.</div>';
+  }
+  $("#seg"+axis+"-list").innerHTML=html;
+  $("#seg"+axis+"-sum").textContent=segSumText(axis);
+  if(axis==="y")$("#segy-title").textContent=mirror?"Vertical — frente (verso espelhado)":"Vertical — de cima para baixo";
+}
+function spanOptions(axis,which){
+  var seg=axis==="x"?state.segX:state.segY;
+  var span=axis==="x"?state.spanX:state.spanY;
+  var html='<option value="-1">'+(which==="from"?"Sem intermediária":"—")+'</option>';
+  seg.forEach(function(_,i){
+    var sel=span&&((which==="from"&&span.from===i)||(which==="to"&&span.to===i+1));
+    var label="Trecho "+(i+1);
+    if(isMirrorFV()&&axis==="y"){
+      var half=seg.length/2;
+      label=i<half?"Frente trecho "+(i+1):"Verso trecho "+(i-half+1);
+    }
+    html+='<option value="'+i+'"'+(sel?" selected":"")+'>'+label+'</option>';
+  });
+  return html;
+}
+function renderSpanControls(){
+  $("#spanx-from").innerHTML=spanOptions("x","from");
+  $("#spanx-to").innerHTML=spanOptions("x","to");
+  $("#spany-from").innerHTML=spanOptions("y","from");
+  $("#spany-to").innerHTML=spanOptions("y","to");
+}
+function styleOptions(sel){
+  return [["dashed","Tracejada"],["solid","Cheia"],["dashdot","Traço-ponto"]].map(function(o){
+    return '<option value="'+o[0]+'"'+(o[0]===sel?" selected":"")+'>'+o[1]+'</option>';
+  }).join("");
+}
+function renderDivisions(){
+  var rows=[];
+  [["x","Vertical","da esquerda"],["y","Horizontal","do topo"]].forEach(function(cfg){
+    var axis=cfg[0],seg=axis==="x"?state.segX:state.segY,c=cum(seg);
+    var styles=axis==="x"?state.stylesX:state.stylesY;
+    var labels=axis==="x"?state.labelsX:state.labelsY;
+    for(var i=1;i<c.length-1;i++){
+      var sel=state.selected&&state.selected.axis===axis&&state.selected.point===i;
+      var mirrorNote="",locked=false;
+      if(isMirrorFV()&&axis==="y"){
+        var half=seg.length/2;
+        if(i===half){mirrorNote="divisão frente/verso";locked=true;}
+        else mirrorNote=i<half?"frente":"verso (espelho)";
+      }
+      rows.push('<div class="div-row'+(sel?" selected":"")+'">'+
+        '<span class="orient">'+cfg[1]+'</span>'+
+        '<span class="pos">'+fmtFixed(c[i],true)+'</span><span class="from">'+cfg[2]+'</span>'+
+        (mirrorNote?'<span class="from">'+mirrorNote+'</span>':"")+
+        (labels[i-1]?'<span class="from">'+esc(labels[i-1].toUpperCase())+'</span>':"")+
+        '<select data-div-style="'+axis+':'+i+'" aria-label="Traço da divisão '+cfg[1].toLowerCase()+' em '+fmtFixed(c[i],true)+'">'+styleOptions(styles[i-1])+'</select>'+
+        (locked?"":'<button type="button" class="del" data-action="del-div" data-axis="'+axis+'" data-point="'+i+'" aria-label="Excluir divisão '+cfg[1].toLowerCase()+' em '+fmtFixed(c[i],true)+'">×</button>')+'</div>');
+    }
+  });
+  $("#div-list").innerHTML=rows.length?rows.join(""):
+    '<div class="empty">Nenhuma divisão. Adicione acima ou clique no desenho com “＋ Vertical / ＋ Horizontal”.</div>';
+}
+function syncInputs(){
+  $$("[data-unit-label]").forEach(function(el){el.textContent=state.unit;});
+  $("#in-w").value=fmtInput(totalW());
+  $("#in-h").value=fmtInput(totalH());
+  $("#in-flap-h").value=fmtInput(state.flap.h);
+  $("#in-hole-dia").value=fmtInput(state.flap.holeDia);
+  $("#in-hole-spacing").value=fmtInput(state.flap.holeSpacing);
+  $("#in-hole-base").value=fmtInput(state.flap.holeBase);
+  $("#flap-fields").hidden=!state.flapOn;
+  var bob=isBobina(),bobOk=bobinaStructureOk();
+  $("#bobina-fields").hidden=!bob;
+  if(bob){
+    $("#bobina-grid").style.display=bobOk?"":"none";
+    $("#field-laterais").hidden=state.type!=="bobina-laterais";
+    var noteLat=$("#bobina-note-laterais");
+    if(noteLat)noteLat.style.display=state.type==="bobina-laterais"?"":"none";
+    $("#bobina-note").innerHTML=bobOk
+      ?'Defina o <b>centro</b>, a <b>solda lateral</b> (cada lado do centro), a <b>solda da boca</b> (topo) e a <b>solda do fundo</b> (base)'+(state.type==="bobina-laterais"?', além das <b>laterais</b> (cada lado)':"")+'. Editar qualquer uma muda a medida total; mudar a <b>largura total</b> ajusta as margens das pontas e mudar a <b>altura total</b> ajusta o centro — as soldas ficam como estão.'
+      :'A estrutura da bobina foi alterada com divisões extras, então os campos de centro e solda ficam ocultos. Edite os trechos no passo 3 ou use <b>Resetar</b> para voltar ao modelo.';
+    if(bobOk){
+      var m=bobinaMap();
+      $("#in-bob-centro-h").value=fmtInput(state.segX[m.centroH]);
+      $("#in-bob-centro-v").value=fmtInput(state.segY[m.centroV]);
+      $("#in-bob-solda-lat").value=fmtInput(state.segX[m.soldaLat[0]]);
+      if(m.laterais)$("#in-bob-laterais").value=fmtInput(state.segX[m.laterais[0]]);
+      $("#in-bob-boca").value=fmtInput(state.segY[0]);
+      $("#in-bob-fundo").value=fmtInput(state.segY[state.segY.length-1]);
+    }
+  }
+  $("#total-hint").innerHTML=bob
+    ?'Na bobina, defina <b>total, centro e soldas</b> abaixo'+(state.type==="bobina-laterais"?' — e as <b>laterais</b>':"")+'. Mudar a largura total ajusta as margens das pontas; mudar a altura total ajusta o centro.'
+    :isMirrorFV()
+    ?'No saco frente e verso, edite só as <b>medidas da frente</b> — o <b>verso espelha</b> automaticamente. Mudar o total reescala frente e verso juntos, na mesma proporção.'
+    :'Ao mudar o total, os trechos são <b>reescalados na mesma proporção</b>. Para mudar um trecho só, use a lista do passo 3 — o total acompanha a soma.';
+  $("#seg-hint").innerHTML=isMirrorFV()
+    ?'Na vertical, edite só os <b>trechos da frente</b>: o verso é o espelho e se atualiza sozinho. Na horizontal, cada trecho é uma subdivisão da cota.'
+    :'Cada trecho é uma subdivisão da cota. Edite qualquer valor — ex.: <b>51,291</b> — e o desenho, a intermediária e o total se atualizam.';
+  $("#in-add-offset").value=fmtInput(state.addOffsetMm);
+  $("#in-add-ref").value=state.addRef;
+  $("#in-add-style").value=state.addStyle;
+  $("#in-add-label").value=state.addLabel;
+  $("#in-font").value=state.fontPt;
+  $("#font-val").textContent=state.fontPt+" pt";
+  $$('[data-action="unit"]').forEach(function(b){b.setAttribute("aria-pressed",String(b.dataset.unit===state.unit));});
+  $$('[data-action="add-orient"]').forEach(function(b){b.setAttribute("aria-pressed",String(b.dataset.orient===state.addOrient));});
+  $$('[data-action="decimals"]').forEach(function(b){b.setAttribute("aria-pressed",String(parseInt(b.dataset.v,10)===state.decimals));});
+  $$('[data-action="toggle"]').forEach(function(b){b.setAttribute("aria-pressed",String(!!state[b.dataset.key]));});
+  $$('[data-action="toggle-flap"]').forEach(function(b){b.setAttribute("aria-pressed",String(state.flapOn));});
+  $$('[data-action="mode"]').forEach(function(b){b.setAttribute("aria-pressed",String(b.dataset.mode===state.mode));});
+}
+function fileName(ext){
+  return "cotas-"+state.type+"-"+fmtTrim(totalW(),false,1).replace(",","_")+"x"+fmtTrim(totalH(),false,1).replace(",","_")+"mm."+ext;
+}
+function updateReadouts(){
+  var area=faceAreaCm2();
+  var rule=state.autoFont?(area>40?"face > 40 cm²":"face ≤ 40 cm²"):"manual";
+  var spans=[];
+  if(state.spanX)spans.push("H "+fmtFixed(spanValue(state.spanX,state.segX),true));
+  if(state.spanY)spans.push("V "+fmtFixed(spanValue(state.spanY,state.segY),true));
+  state.annotations.forEach(function(a){
+    if(a.kind==="side-span-y"){
+      var c=cum(state.segY);
+      spans.push("sanfona "+fmtFixed(c[a.to]-c[a.from],true));
+    }
+  });
+  $("#ro-total").textContent=fmtFixed(totalW(),true)+" × "+fmtFixed(totalH(),true)+(state.flapOn?" + aba de "+fmtTrim(state.flap.h,true,0):"");
+  $("#ro-span-row").style.display=spans.length?"":"none";
+  $("#ro-span").textContent=spans.join(" · ");
+  $("#ro-area").textContent=fmtTrim(area,false,1)+" cm²";
+  $("#ro-font").innerHTML=mainFontPt()+" pt <span class=\"badge\">"+rule+"</span>";
+  if(lastGeo)$("#ro-sheet").textContent=fmtTrim(lastGeo.sheetW,false,1)+" × "+fmtTrim(lastGeo.sheetH,false,1)+" mm";
+  $("#ro-file").textContent=fileName("svg");
+  $("#foot-total").textContent=fmtFixed(totalW(),true)+" × "+fmtFixed(totalH(),true);
+  $("#foot-span").textContent=spans.length?spans.join(" · "):"—";
+  $("#foot-area").textContent=fmtTrim(area,false,1)+" cm²";
+  $("#foot-font").textContent=mainFontPt()+" pt · sub "+subFontPt()+" pt";
+  $("#font-val").textContent=state.fontPt+" pt";
+  $("#segx-sum").textContent=segSumText("x");
+  $("#segy-sum").textContent=segSumText("y");
+}
+function renderAll(){
+  renderTypeGrid();renderSwatches();renderPreview();
+  renderSegList("x");renderSegList("y");renderSpanControls();renderDivisions();
+  syncInputs();updateReadouts();
+}
+function renderDrawingOnly(){renderPreview();updateReadouts();}
+
+/* ============================================================
+   Exportação
+   ============================================================ */
+function downloadBlob(blob,name){
+  var url=URL.createObjectURL(blob);
+  var a=document.createElement("a");
+  a.href=url;a.download=name;
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(function(){URL.revokeObjectURL(url);},4000);
+}
+function downloadSVG(){
+  downloadBlob(new Blob([svgDocument(true)],{type:"image/svg+xml;charset=utf-8"}),fileName("svg"));
+  toast("SVG baixado em tamanho real: "+fmtFixed(totalW(),true)+" × "+fmtFixed(totalH(),true)+". Importe no CorelDRAW ou Illustrator.");
+}
+function downloadPNG(){
+  var d=buildDrawing(),svg=svgDocument(true);
+  var scale=clamp(3600/Math.max(d.sheetW,d.sheetH),1.5,8);
+  var img=new Image();
+  var url=URL.createObjectURL(new Blob([svg],{type:"image/svg+xml;charset=utf-8"}));
+  img.onload=function(){
+    var canvas=document.createElement("canvas");
+    canvas.width=Math.round(d.sheetW*scale);
+    canvas.height=Math.round(d.sheetH*scale);
+    var ctx=canvas.getContext("2d");
+    ctx.fillStyle="#ffffff";ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.drawImage(img,0,0,canvas.width,canvas.height);
+    URL.revokeObjectURL(url);
+    canvas.toBlob(function(blob){
+      if(blob){downloadBlob(blob,fileName("png"));toast("PNG de prévia baixado.");}
+    },"image/png");
+  };
+  img.onerror=function(){toast("Não foi possível gerar o PNG. Use o SVG.");};
+  img.src=url;
+}
+function copySummary(){
+  var lines=[];
+  lines.push("COTAS — "+PRESETS[state.type].name.toUpperCase());
+  lines.push("Total: "+fmtFixed(totalW(),true)+" × "+fmtFixed(totalH(),true)+(state.flapOn?" + aba de "+fmtTrim(state.flap.h,true,0):""));
+  if(bobinaStructureOk()){
+    var m=bobinaMap();
+    lines.push("Centro: "+fmtFixed(state.segX[m.centroH],true)+" × "+fmtFixed(state.segY[m.centroV],true));
+    lines.push("Solda lateral (cada lado): "+fmtFixed(state.segX[m.soldaLat[0]],true));
+    if(m.laterais)lines.push("Laterais (cada lado): "+fmtFixed(state.segX[m.laterais[0]],true));
+    lines.push("Solda boca: "+fmtFixed(state.segY[0],true)+" · Solda fundo: "+fmtFixed(state.segY[state.segY.length-1],true));
+  }
+  lines.push("Trechos horizontais: "+state.segX.map(function(v){return fmtFixed(v,true);}).join(" | "));
+  if(isMirrorFV()){
+    var half=state.segY.length/2;
+    lines.push("Frente (vertical): "+state.segY.slice(0,half).map(function(v){return fmtFixed(v,true);}).join(" | "));
+    lines.push("Verso espelhado (vertical): "+state.segY.slice(half).map(function(v){return fmtFixed(v,true);}).join(" | "));
+  }else{
+    lines.push("Trechos verticais: "+state.segY.map(function(v){return fmtFixed(v,true);}).join(" | "));
+  }
+  if(state.spanX)lines.push("Intermediária horizontal: "+fmtFixed(spanValue(state.spanX,state.segX),true));
+  if(state.spanY)lines.push("Intermediária vertical: "+fmtFixed(spanValue(state.spanY,state.segY),true));
+  if(state.groupsY){
+    var c=cum(state.segY),parts=[];
+    for(var i=0;i<state.groupsY.length-1;i++)parts.push(fmtFixed(c[state.groupsY[i+1]]-c[state.groupsY[i]],true));
+    lines.push("Faces/metades na altura: "+parts.join(" + "));
+  }
+  state.annotations.forEach(function(a){
+    if(a.kind==="side-span-y"){
+      var cy=cum(state.segY);
+      lines.push(a.text+": "+fmtFixed(cy[a.to]-cy[a.from],true));
+    }else lines.push("Anotação: "+a.text);
+  });
+  if(state.flapOn)lines.push("Aba: "+fmtTrim(state.flap.h,true,0)+", furos Ø"+fmtTrim(state.flap.holeDia,true,0)+
+    ", distância entre furos "+fmtTrim(state.flap.holeSpacing,true,0)+
+    ", centro a "+fmtTrim(state.flap.holeBase,true,0)+" da base");
+  lines.push("Fonte das cotas: "+mainFontPt()+" pt (subdivisões "+subFontPt()+" pt)");
+  var text=lines.join("\n");
+  function done(){toast("Resumo copiado.");}
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(done,function(){fallback();});
+  }else fallback();
+  function fallback(){
+    var ta=document.createElement("textarea");
+    ta.value=text;document.body.appendChild(ta);ta.select();
+    try{document.execCommand("copy");done();}catch(e){toast("Não foi possível copiar automaticamente.");}
+    ta.remove();
+  }
+}
+var toastTimer=null;
+function toast(msg){
+  var el=$("#toast");
+  el.textContent=msg;el.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(function(){el.classList.remove("show");},3400);
+}
+
+/* ============================================================
+   Interações do painel
+   ============================================================ */
+document.addEventListener("click",function(ev){
+  var btn=ev.target.closest("[data-action]");
+  if(!btn)return;
+  var action=btn.dataset.action;
+  if(action==="type"){
+    applyType(btn.dataset.type);
+    toast(PRESETS[state.type].name+": "+fmtFixed(totalW(),true)+" × "+fmtFixed(totalH(),true)+".");
+  }
+  else if(action==="reset"){
+    applyType(state.type);
+    toast(PRESETS[state.type].name+" resetado para as medidas originais: "+fmtFixed(totalW(),true)+" × "+fmtFixed(totalH(),true)+".");
+  }
+  else if(action==="unit"){state.unit=btn.dataset.unit;renderAll();}
+  else if(action==="toggle"){
+    var k=btn.dataset.key;state[k]=!state[k];
+    btn.setAttribute("aria-pressed",String(state[k]));
+    renderDrawingOnly();
+  }
+  else if(action==="toggle-flap"){
+    state.flapOn=!state.flapOn;
+    syncInputs();renderDrawingOnly();
+  }
+  else if(action==="add-orient"){state.addOrient=btn.dataset.orient;syncInputs();}
+  else if(action==="add-div"){
+    var axis=state.addOrient==="v"?"x":"y";
+    var seg=axis==="x"?state.segX:state.segY,c=cum(seg),total=c[c.length-1];
+    var pos;
+    if(state.addRef==="end")pos=total-state.addOffsetMm;
+    else if(state.addRef==="last")pos=(c.length>2?c[c.length-2]:0)+state.addOffsetMm;
+    else pos=state.addOffsetMm;
+    if(pos<=0||pos>=total){toast("Deslocamento fora da embalagem ("+fmtFixed(total,true)+" no total).");return;}
+    var point=insertBoundary(axis,pos,state.addStyle,state.addLabel.trim());
+    if(point==null){toast("Já existe uma divisão nessa posição (ou ela está colada na borda).");return;}
+    state.addLabel="";renderAll();
+    toast("Divisão "+(axis==="x"?"vertical":"horizontal")+" criada a "+fmtFixed(pos,true)+(axis==="x"?" da esquerda.":" do topo.")+(isMirrorFV()&&axis==="y"?" Verso espelhado automaticamente.":""));
+  }
+  else if(action==="del-div"){
+    deleteBoundary(btn.dataset.axis,parseInt(btn.dataset.point,10));
+  }
+  else if(action==="decimals"){
+    state.decimals=parseInt(btn.dataset.v,10);
+    syncInputs();renderDrawingOnly();renderDivisions();
+  }
+  else if(action==="color"){
+    state.color=btn.dataset.hex;
+    renderSwatches();renderDrawingOnly();
+  }
+  else if(action==="mode"){
+    state.mode=btn.dataset.mode;syncInputs();
+    if(state.mode==="add-v")toast("Clique na embalagem para criar a divisão vertical.");
+    if(state.mode==="add-h")toast("Clique na embalagem para criar a divisão horizontal.");
+  }
+  else if(action==="zoom"){
+    if(btn.dataset.z==="fit")state.zoom=1;
+    else if(btn.dataset.z==="in")state.zoom=clamp(state.zoom*1.35,1,6);
+    else state.zoom=clamp(state.zoom/1.35,1,6);
+    applyZoom();
+  }
+  else if(action==="download-svg")downloadSVG();
+  else if(action==="download-png")downloadPNG();
+  else if(action==="copy-summary")copySummary();
+});
+
+document.addEventListener("input",function(ev){
+  var el=ev.target;
+  if(el.dataset&&el.dataset.seg){
+    var parts=el.dataset.seg.split(":"),axis=parts[0],idx=parseInt(parts[1],10);
+    var v=parseInput(el.value);
+    if(!isNaN(v)&&v>0){
+      var segArr=axis==="x"?state.segX:state.segY;
+      segArr[idx]=clamp(fromUnit(v),0.1,5000);
+      if(isMirrorFV()&&axis==="y")segArr[segArr.length-1-idx]=segArr[idx];
+      renderDrawingOnly();
+    }
+    return;
+  }
+  if(!(el.dataset&&el.dataset.bind))return;
+  var key=el.dataset.bind,val=parseInput(el.value);
+  if(key==="totalW"||key==="totalH"){
+    if(!isNaN(val)&&val>0){
+      var newTotal=clamp(fromUnit(val),1,10000);
+      if(bobinaStructureOk()){
+        var bm=bobinaMap();
+        if(key==="totalW"){
+          var diffW=newTotal-totalW();
+          bm.margem.forEach(function(i){state.segX[i]=Math.max(0.1,state.segX[i]+diffW/2);});
+        }else{
+          state.segY[bm.centroV]=Math.max(0.1,state.segY[bm.centroV]+(newTotal-totalH()));
+        }
+      }else{
+        scaleSegs(key==="totalW"?"x":"y",newTotal);
+      }
+      renderDrawingOnly();
+    }
+  }else if(key.indexOf("bob")===0){
+    if(!isNaN(val)&&val>0&&bobinaStructureOk()){
+      var m2=bobinaMap(),mm=clamp(fromUnit(val),0.1,5000);
+      if(key==="bobCentroH")state.segX[m2.centroH]=mm;
+      else if(key==="bobCentroV")state.segY[m2.centroV]=mm;
+      else if(key==="bobSoldaLat")m2.soldaLat.forEach(function(i){state.segX[i]=mm;});
+      else if(key==="bobLaterais"&&m2.laterais)m2.laterais.forEach(function(i){state.segX[i]=mm;});
+      else if(key==="bobBoca")state.segY[0]=mm;
+      else if(key==="bobFundo")state.segY[state.segY.length-1]=mm;
+      renderDrawingOnly();
+    }
+  }else if(key==="flapH"||key==="holeDia"||key==="holeSpacing"||key==="holeBase"){
+    if(!isNaN(val)&&val>0){
+      var map={flapH:"h",holeDia:"holeDia",holeSpacing:"holeSpacing",holeBase:"holeBase"};
+      state.flap[map[key]]=clamp(fromUnit(val),0.5,2000);
+      renderDrawingOnly();
+    }
+  }else if(key==="addOffset"){
+    if(!isNaN(val))state.addOffsetMm=fromUnit(val);
+  }else if(key==="addLabel"){
+    state.addLabel=el.value;
+  }else if(key==="fontPt"){
+    state.fontPt=parseInt(el.value,10);
+    if(state.autoFont){state.autoFont=false;syncInputs();}
+    renderDrawingOnly();
+  }
+});
+
+document.addEventListener("change",function(ev){
+  var el=ev.target;
+  if(el.dataset&&el.dataset.span){
+    var parts=el.dataset.span.split("-"),axis=parts[0],which=parts[1];
+    var seg=axis==="x"?state.segX:state.segY;
+    var from=parseInt($("#span"+axis+"-from").value,10);
+    var to=parseInt($("#span"+axis+"-to").value,10);
+    var span=null;
+    if(from>=0){
+      if(to<from)to=from;
+      span={from:from,to:Math.min(to+1,seg.length)};
+    }
+    if(axis==="x")state.spanX=span;else state.spanY=span;
+    renderAll();
+    return;
+  }
+  if(el.dataset&&el.dataset.divStyle){
+    var p=el.dataset.divStyle.split(":"),dAxis=p[0],dPoint=parseInt(p[1],10);
+    (dAxis==="x"?state.stylesX:state.stylesY)[dPoint-1]=el.value;
+    if(isMirrorFV()&&dAxis==="y"&&dPoint!==state.segY.length/2)
+      state.stylesY[state.segY.length-dPoint-1]=el.value;
+    renderDrawingOnly();renderDivisions();
+    return;
+  }
+  if(el.dataset&&el.dataset.bind==="addRef")state.addRef=el.value;
+  else if(el.dataset&&el.dataset.bind==="addStyle")state.addStyle=el.value;
+  /* ao sair do campo, normaliza trechos, divisões e totais */
+  if(el.dataset&&(el.dataset.bind||el.dataset.seg)){
+    renderSegList("x");renderSegList("y");renderSpanControls();renderDivisions();
+    syncInputs();updateReadouts();
+  }
+});
+
+/* ============================================================
+   Interações no desenho: clicar para dividir, arrastar linhas
+   ============================================================ */
+function svgPoint(ev){
+  var svg=$("#drawing");
+  if(!svg||!lastGeo)return null;
+  var pt=svg.createSVGPoint();
+  pt.x=ev.clientX;pt.y=ev.clientY;
+  var ctm=svg.getScreenCTM();
+  if(!ctm)return null;
+  var p=pt.matrixTransform(ctm.inverse());
+  return {x:p.x-lastGeo.ox,y:p.y-lastGeo.oy};
+}
+var dragging=null;
+previewEl.addEventListener("pointerdown",function(ev){
+  var p=svgPoint(ev);
+  if(!p)return;
+  if(state.mode==="add-v"||state.mode==="add-h"){
+    if(p.x>0&&p.x<totalW()&&p.y>0&&p.y<totalH()){
+      var axis=state.mode==="add-v"?"x":"y";
+      var pos=Math.round((axis==="x"?p.x:p.y)*2)/2;
+      var point=insertBoundary(axis,pos,state.addStyle,state.addLabel.trim());
+      state.mode="select";
+      if(point!=null){
+        state.addLabel="";renderAll();
+        toast("Divisão criada a "+fmtFixed(pos,true)+(axis==="x"?" da esquerda.":" do topo.")+(isMirrorFV()&&axis==="y"?" Verso espelhado automaticamente.":"")+" Ajuste o trecho exato no passo 3.");
+      }else{
+        renderAll();
+        toast("Já existe uma divisão nessa posição.");
+      }
+    }
+    return;
+  }
+  var hit=ev.target.closest?ev.target.closest("[data-boundary]"):null;
+  if(hit){
+    var parts=hit.dataset.boundary.split(":");
+    state.selected={axis:parts[0],point:parseInt(parts[1],10)};
+    if(isMirrorFV()&&state.selected.axis==="y"&&state.selected.point===state.segY.length/2){
+      dragging=null;
+      renderPreview();renderDivisions();updateReadouts();
+      toast("A divisão de frente e verso fica no meio. Arraste as linhas da frente — o verso espelha.");
+      ev.preventDefault();
+      return;
+    }
+    dragging=state.selected;
+    try{previewEl.setPointerCapture(ev.pointerId);}catch(e){}
+    renderPreview();renderDivisions();updateReadouts();
+    ev.preventDefault();
+  }else if(state.selected){
+    state.selected=null;
+    renderPreview();renderDivisions();
+  }
+});
+previewEl.addEventListener("pointermove",function(ev){
+  var p=svgPoint(ev),readout=$("#cursor-readout");
+  if(!p)return;
+  if(dragging){
+    var raw=dragging.axis==="x"?p.x:p.y;
+    moveBoundary(dragging.axis,dragging.point,Math.round(raw*2)/2);
+    renderPreview();updateReadouts();
+    var c=cum(dragging.axis==="x"?state.segX:state.segY);
+    readout.textContent=(dragging.axis==="x"?"vertical · x = ":"horizontal · y = ")+fmtFixed(c[dragging.point],true);
+    return;
+  }
+  var guides=$("#guides");
+  if(p.x>=0&&p.x<=totalW()&&p.y>=0&&p.y<=totalH()){
+    readout.textContent="x = "+fmtFixed(p.x,true)+" · y = "+fmtFixed(p.y,true);
+    if(guides&&lastGeo){
+      guides.style.display="";
+      var gv=$("#guide-v"),gh=$("#guide-h");
+      gv.setAttribute("x1",lastGeo.ox+p.x);gv.setAttribute("x2",lastGeo.ox+p.x);
+      gv.setAttribute("y1",lastGeo.oy);gv.setAttribute("y2",lastGeo.oy+lastGeo.H);
+      gh.setAttribute("x1",lastGeo.ox);gh.setAttribute("x2",lastGeo.ox+lastGeo.W);
+      gh.setAttribute("y1",lastGeo.oy+p.y);gh.setAttribute("y2",lastGeo.oy+p.y);
+    }
+  }else{
+    readout.textContent="passe o cursor sobre a embalagem";
+    if(guides)guides.style.display="none";
+  }
+});
+function endDrag(){
+  if(dragging){
+    dragging=null;
+    renderSegList("x");renderSegList("y");renderDivisions();syncInputs();updateReadouts();
+  }
+}
+previewEl.addEventListener("pointerup",endDrag);
+previewEl.addEventListener("pointercancel",endDrag);
+previewEl.addEventListener("pointerleave",function(){
+  var guides=$("#guides");
+  if(guides)guides.style.display="none";
+});
+document.addEventListener("keydown",function(ev){
+  var tag=(ev.target.tagName||"").toLowerCase();
+  if(tag==="input"||tag==="select"||tag==="textarea")return;
+  if(!state.selected)return;
+  var axis=state.selected.axis,point=state.selected.point;
+  var c=cum(axis==="x"?state.segX:state.segY),pos=c[point];
+  var step=ev.shiftKey?0.1:0.5,moved=false;
+  if(axis==="x"&&ev.key==="ArrowLeft"){pos-=step;moved=true;}
+  if(axis==="x"&&ev.key==="ArrowRight"){pos+=step;moved=true;}
+  if(axis==="y"&&ev.key==="ArrowUp"){pos-=step;moved=true;}
+  if(axis==="y"&&ev.key==="ArrowDown"){pos+=step;moved=true;}
+  if(ev.key==="Delete"||ev.key==="Backspace"){
+    deleteBoundary(axis,point);ev.preventDefault();return;
+  }
+  if(moved){
+    moveBoundary(axis,point,pos);
+    renderPreview();renderSegList("x");renderSegList("y");renderDivisions();updateReadouts();
+    ev.preventDefault();
+  }
+});
+
+/* ---------- início: primeiro modelo do PDF ---------- */
+applyType("bobina-normal");
+})();
+</script>
+</body>
+</html>
